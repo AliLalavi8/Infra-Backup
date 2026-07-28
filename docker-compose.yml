@@ -1,0 +1,67 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:15
+    container_name: backup_postgres
+    environment:
+      POSTGRES_USER: backupuser
+      POSTGRES_PASSWORD: backuppass
+      POSTGRES_DB: backupdb
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  redis:
+    image: redis:7
+    container_name: backup_redis
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    container_name: backup_backend
+    env_file: .env
+    depends_on:
+      - postgres
+      - redis
+    ports:
+      - "8000:8000"
+    volumes:
+      - ${BACKUP_STORAGE_PATH:-./backups_storage}:/app/backups_storage
+    restart: unless-stopped
+
+  worker:
+    build: ./backend
+    container_name: backup_worker
+    command: celery -A app.celery_app worker --loglevel=info
+    env_file: .env
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ${BACKUP_STORAGE_PATH:-./backups_storage}:/app/backups_storage
+    restart: unless-stopped
+
+  beat:
+    build: ./backend
+    container_name: backup_beat
+    command: celery -A app.celery_app beat --loglevel=info
+    env_file: .env
+    depends_on:
+      - postgres
+      - redis
+    restart: unless-stopped
+
+  frontend:
+    image: nginx:alpine
+    container_name: backup_frontend
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  pgdata:

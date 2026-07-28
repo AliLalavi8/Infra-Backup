@@ -1,0 +1,1840 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Backup Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+  :root{
+    --bg:#eef1f6;
+    --bg-grid: rgba(28,43,66,0.05);
+    --surface:#ffffff;
+    --surface-2:#f3f5fa;
+    --surface-3:#e6eaf2;
+    --border:#c9d2e0;
+    --border-soft:#dde3ec;
+    --text:#1c2b42;
+    --text-dim:#57667e;
+    --text-faint:#8b96a8;
+    --accent:#b1560c;
+    --accent-soft:rgba(177,86,12,0.09);
+    --accent-glow:rgba(177,86,12,0.22);
+    --success:#1a7f4b;
+    --warn:#a5750a;
+    --danger:#b3261e;
+    --danger-soft:rgba(179,38,30,0.08);
+    --radius:6px;
+    --radius-sm:4px;
+    --font-ui:'Vazirmatn',sans-serif;
+    --font-mono:'JetBrains Mono',monospace;
+    --shadow-lg:0 6px 0 rgba(28,43,66,0.05), 0 1px 3px rgba(28,43,66,0.12);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:var(--font-ui);
+    background:
+      repeating-linear-gradient(0deg, var(--bg-grid) 0px, var(--bg-grid) 1px, transparent 1px, transparent 34px),
+      repeating-linear-gradient(90deg, var(--bg-grid) 0px, var(--bg-grid) 1px, transparent 1px, transparent 34px),
+      var(--bg);
+    color:var(--text);
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{ background:var(--accent-soft); color:var(--accent); }
+  ::-webkit-scrollbar{ width:9px; height:9px; }
+  ::-webkit-scrollbar-track{ background:transparent; }
+  ::-webkit-scrollbar-thumb{ background:var(--border); border-radius:20px; }
+
+  .mono{ font-family:var(--font-mono); }
+  .hidden{ display:none !important; }
+
+  /* ---------- LOGIN ---------- */
+  #loginScreen{
+    min-height:100vh; display:flex; align-items:center; justify-content:center;
+    position:relative; overflow:hidden;
+  }
+  #loginScreen::before{
+    content:""; position:absolute; inset:0;
+    background-image:
+      linear-gradient(var(--bg-grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px);
+    background-size:34px 34px;
+    mask-image:radial-gradient(ellipse 75% 65% at 50% 40%, black, transparent);
+  }
+  .login-card{
+    position:relative; width:100%; max-width:380px; margin:20px;
+    background:var(--surface); border:1.5px solid var(--text);
+    border-radius:var(--radius); padding:36px 32px;
+    box-shadow:var(--shadow-lg);
+  }
+  .brand{ display:flex; align-items:center; gap:10px; margin-bottom:28px; }
+  .brand-mark{
+    width:38px; height:38px; border-radius:var(--radius-sm);
+    background:var(--text);
+    display:flex; align-items:center; justify-content:center;
+    flex-shrink:0;
+  }
+  .brand-mark svg{ width:20px; height:20px; stroke:#f4f6fa; }
+  .brand-text .t1{ font-weight:800; font-size:16px; letter-spacing:.2px; }
+  .brand-text .t2{ font-family:var(--font-mono); font-size:11px; color:var(--text-faint); letter-spacing:.5px; }
+
+  .field{ margin-bottom:14px; }
+  .field label{ display:block; font-size:12.5px; color:var(--text-dim); margin-bottom:6px; }
+  .field input{
+    width:100%; background:var(--surface-2); border:1px solid var(--border);
+    color:var(--text); border-radius:var(--radius-sm); padding:11px 13px;
+    font-family:var(--font-ui); font-size:14px; transition:border-color .15s, box-shadow .15s;
+  }
+  .field input:focus{ outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    background:var(--accent); color:#fff; border:none; font-family:var(--font-ui);
+    font-weight:700; font-size:14px; padding:11px 18px; border-radius:var(--radius-sm);
+    cursor:pointer; transition:transform .1s, background .15s;
+  }
+  .btn:hover{ background:#8f4409; transform:translateY(-1px); }
+  .btn:active{ transform:translateY(0); }
+  .btn-block{ width:100%; }
+  .btn-ghost{ background:transparent; color:var(--text-dim); border:1px solid var(--border); }
+  .btn-ghost:hover{ color:var(--text); border-color:var(--text-faint); background:var(--surface-2); }
+  .btn-danger{ background:var(--danger-soft); color:var(--danger); }
+  .btn-danger:hover{ background:rgba(179,38,30,.16); }
+  .btn-sm{ padding:7px 12px; font-size:12.5px; border-radius:var(--radius-sm); }
+  .btn svg{ width:15px; height:15px; }
+
+  .login-msg{ margin-top:12px; font-size:13px; color:var(--danger); min-height:16px; }
+
+  /* ---------- APP SHELL ---------- */
+  #appShell{ display:flex; min-height:100vh; }
+  .sidebar{
+    width:230px; flex-shrink:0; background:var(--surface);
+    border-left:1.5px solid var(--text); display:flex; flex-direction:column;
+    padding:20px 14px; position:sticky; top:0; height:100vh;
+  }
+  .sidebar .brand{ padding:0 6px 22px; margin-bottom:6px; border-bottom:1px solid var(--border-soft); }
+  .nav{ display:flex; flex-direction:column; gap:3px; margin-top:8px; }
+  .nav-item{
+    display:flex; align-items:center; gap:11px; padding:10px 12px; border-radius:var(--radius-sm);
+    color:var(--text-dim); font-size:13.5px; font-weight:500; cursor:pointer;
+    transition:background .12s, color .12s; user-select:none;
+  }
+  .nav-item svg{ width:17px; height:17px; flex-shrink:0; opacity:.85; }
+  .nav-item:hover{ background:var(--surface-2); color:var(--text); }
+  .nav-item.active{ background:var(--accent-soft); color:var(--accent); border-right:2.5px solid var(--accent); }
+  .nav-item.active svg{ opacity:1; }
+  .nav-spacer{ flex:1; }
+  .sidebar-foot{ border-top:1px solid var(--border-soft); padding-top:14px; margin-top:10px; }
+  .user-chip{ display:flex; align-items:center; gap:10px; padding:6px; margin-bottom:10px; }
+  .user-chip .avatar{
+    width:32px; height:32px; border-radius:var(--radius-sm); background:var(--surface-3);
+    display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px; color:var(--accent);
+    flex-shrink:0; border:1px solid var(--border);
+  }
+  .user-chip .uname{ font-size:13px; font-weight:600; }
+  .user-chip .urole{ font-size:11px; color:var(--text-faint); font-family:var(--font-mono); }
+
+  .main{ flex:1; min-width:0; display:flex; flex-direction:column; }
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:20px 30px; border-bottom:1.5px solid var(--text);
+    background:var(--surface);
+  }
+  .topbar h1{ font-size:19px; margin:0; font-weight:800; }
+  .topbar .sub{ font-size:12.5px; color:var(--text-faint); margin-top:3px; font-family:var(--font-mono); }
+  .content{ padding:26px 30px 60px; }
+
+  /* mobile top nav toggle */
+  .burger{ display:none; }
+
+  /* ---------- VIEWS ---------- */
+  .view{ display:none; animation:fadeIn .25s ease; }
+  .view.active{ display:block; }
+  @keyframes fadeIn{ from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:translateY(0);} }
+
+  .stat-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:26px; }
+  .stat-card{
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:18px 20px; position:relative; overflow:hidden; border-top:2.5px solid var(--text);
+  }
+  .stat-card .label{ font-size:12px; color:var(--text-dim); margin-bottom:10px; }
+  .stat-card .value{ font-size:28px; font-weight:800; font-family:var(--font-mono); }
+  .stat-card .value.ok{ color:var(--success); }
+  .stat-card .value.warn{ color:var(--warn); }
+  .stat-card .value.danger{ color:var(--danger); }
+  .stat-card .icon-bg{
+    position:absolute; left:14px; top:14px; width:34px; height:34px; border-radius:var(--radius-sm);
+    background:var(--surface-2); display:flex; align-items:center; justify-content:center;
+    border:1px solid var(--border-soft);
+  }
+  .stat-card .icon-bg svg{ width:17px; height:17px; stroke:var(--accent); }
+
+  .panel{ background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); margin-bottom:22px; }
+  .panel-head{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 20px; border-bottom:1px solid var(--border-soft);
+  }
+  .panel-head h2{ font-size:14.5px; margin:0; font-weight:700; }
+  .panel-body{ padding:14px 20px 20px; }
+
+  /* activity / log feed */
+  .feed-item{
+    display:flex; align-items:flex-start; gap:12px; padding:11px 0;
+    border-bottom:1px solid var(--border-soft);
+  }
+  .feed-item:last-child{ border-bottom:none; }
+  .led{ width:9px; height:9px; border-radius:2px; margin-top:5px; flex-shrink:0; }
+  .led.ok{ background:var(--success); }
+  .led.warn{ background:var(--warn); }
+  .led.fail{ background:var(--danger); }
+  .led.idle{ background:var(--text-faint); }
+  .led.pulse{ animation:pulse 1.8s infinite; }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:.3;} }
+  .feed-item .fmsg{ font-size:13px; }
+  .feed-item .ftime{ font-size:11.5px; color:var(--text-faint); font-family:var(--font-mono); margin-top:2px; }
+  .empty-state{ text-align:center; padding:40px 20px; color:var(--text-faint); font-size:13px; }
+  .empty-state svg{ width:34px; height:34px; stroke:var(--text-faint); margin-bottom:10px; opacity:.6; }
+
+  /* device cards */
+  .device-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(300px,1fr)); gap:14px; }
+  .device-card{
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:18px; transition:border-color .15s;
+  }
+  .device-card:hover{ border-color:var(--text); }
+  .dc-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+  .dc-title{ display:flex; align-items:center; gap:9px; }
+  .dc-title .name{ font-weight:700; font-size:14.5px; }
+  .badge{
+    font-size:10.5px; font-weight:700; padding:3px 8px; border-radius:var(--radius-sm); font-family:var(--font-mono);
+    text-transform:uppercase; letter-spacing:.4px; border:1px solid transparent;
+  }
+  .badge.cisco{ background:rgba(30,75,140,.08); color:#1e4b8c; border-color:rgba(30,75,140,.25); }
+  .badge.fortigate{ background:rgba(179,38,30,.08); color:#b3261e; border-color:rgba(179,38,30,.25); }
+  .badge.status-online{ background:rgba(26,127,75,.09); color:var(--success); border-color:rgba(26,127,75,.25); }
+  .badge.status-partial{ background:rgba(165,117,10,.09); color:var(--warn); border-color:rgba(165,117,10,.25); }
+  .badge.status-offline{ background:var(--danger-soft); color:var(--danger); border-color:rgba(179,38,30,.25); }
+  .badge.status-unknown{ background:var(--surface-3); color:var(--text-faint); }
+  .dc-row{ display:flex; justify-content:space-between; font-size:12.5px; color:var(--text-dim); padding:5px 0; }
+  .dc-row .v{ font-family:var(--font-mono); color:var(--text); }
+  .dc-actions{ display:flex; gap:7px; margin-top:14px; flex-wrap:wrap; }
+  .dc-actions .btn-sm{ flex:1; min-width:0; }
+
+  /* tables */
+  table{ width:100%; border-collapse:collapse; }
+  th{ text-align:right; font-size:11.5px; color:var(--text-faint); font-weight:600; padding:9px 10px; text-transform:uppercase; letter-spacing:.3px; border-bottom:1.5px solid var(--text); }
+  td{ padding:12px 10px; font-size:13px; border-bottom:1px solid var(--border-soft); }
+  tr:last-child td{ border-bottom:none; }
+  td.mono, th.mono{ font-family:var(--font-mono); }
+  .link{ color:var(--accent); cursor:pointer; text-decoration:none; font-weight:600; font-size:12.5px; }
+  .link:hover{ text-decoration:underline; }
+
+  .toolbar{ display:flex; gap:10px; align-items:center; margin-bottom:16px; flex-wrap:wrap; }
+  .tabs{ display:flex; gap:6px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:4px; }
+  .tab-btn{
+    background:transparent; border:none; color:var(--text-dim); font-family:var(--font-ui);
+    font-size:13px; font-weight:600; padding:8px 14px; border-radius:var(--radius-sm); cursor:pointer;
+    display:flex; align-items:center; gap:7px; transition:background .12s, color .12s;
+  }
+  .tab-btn:hover{ color:var(--text); }
+  .tab-btn.active{ background:var(--accent-soft); color:var(--accent); }
+  .tab-count{
+    background:var(--surface-3); color:var(--text-faint); font-family:var(--font-mono);
+    font-size:10.5px; padding:1px 6px; border-radius:var(--radius-sm);
+  }
+  .tab-btn.active .tab-count{ background:rgba(177,86,12,0.15); color:var(--accent); }
+  .select-sm, select{
+    background:var(--surface-2); border:1px solid var(--border); color:var(--text);
+    padding:8px 12px; border-radius:var(--radius-sm); font-family:var(--font-ui); font-size:13px;
+  }
+
+  /* modal */
+  .overlay{
+    position:fixed; inset:0; background:rgba(28,43,66,.35);
+    display:flex; align-items:center; justify-content:center; z-index:100; padding:20px;
+  }
+  .modal{
+    width:100%; max-width:420px; background:var(--surface); border:1.5px solid var(--text);
+    border-radius:var(--radius); padding:24px; box-shadow:var(--shadow-lg);
+    max-height:88vh; overflow-y:auto;
+  }
+  .modal h3{ margin:0 0 18px; font-size:16px; }
+  .modal .field select{ width:100%; }
+  .modal-foot{ display:flex; gap:10px; margin-top:20px; }
+  .modal-foot .btn{ flex:1; }
+  .toggle-row{ display:flex; align-items:center; justify-content:space-between; padding:10px 0; }
+  .toggle-row .lbl{ font-size:13px; color:var(--text-dim); }
+  .switch{ position:relative; width:42px; height:24px; }
+  .switch input{ opacity:0; width:0; height:0; }
+  .slider{
+    position:absolute; inset:0; background:var(--surface-3); border:1px solid var(--border);
+    border-radius:20px; cursor:pointer; transition:.2s;
+  }
+  .slider::before{
+    content:""; position:absolute; width:16px; height:16px; right:3px; top:50%; transform:translateY(-50%);
+    background:var(--text-faint); border-radius:50%; transition:.2s;
+  }
+  .switch input:checked + .slider{ background:var(--accent-soft); border-color:var(--accent); }
+  .switch input:checked + .slider::before{ background:var(--accent); right:21px; }
+
+  .msg-box{ font-size:12.5px; margin-top:10px; min-height:14px; }
+  .msg-box.ok{ color:var(--success); }
+  .msg-box.err{ color:var(--danger); }
+
+  @media (max-width: 860px){
+    .stat-grid{ grid-template-columns:repeat(2,1fr); }
+    .sidebar{ position:fixed; right:0; top:0; z-index:90; transform:translateX(100%); transition:transform .2s; box-shadow:var(--shadow-lg); }
+    .sidebar.open{ transform:translateX(0); }
+    .burger{ display:flex; }
+    .content{ padding:20px 16px 50px; }
+    .topbar{ padding:16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><circle cx="7" cy="7" r=".6" fill="#f4f6fa" stroke="none"/><circle cx="7" cy="17" r=".6" fill="#f4f6fa" stroke="none"/></svg>
+      </div>
+      <div class="brand-text">
+        <div class="t1">Backup Console</div>
+        <div class="t2">مدیریت بکاپ زیرساخت</div>
+      </div>
+    </div>
+    <div class="field">
+      <label>نام کاربری</label>
+      <input id="loginUser" placeholder="مثلا admin" autocomplete="username">
+    </div>
+    <div class="field">
+      <label>رمز عبور</label>
+      <input id="loginPass" type="password" placeholder="••••••••" autocomplete="current-password">
+    </div>
+    <button class="btn btn-block" onclick="login()">ورود به پنل</button>
+    <div class="login-msg" id="loginMsg"></div>
+  </div>
+</div>
+
+<!-- ================= APP SHELL ================= -->
+<div id="appShell" class="hidden">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><circle cx="7" cy="7" r=".6" fill="#f4f6fa" stroke="none"/><circle cx="7" cy="17" r=".6" fill="#f4f6fa" stroke="none"/></svg>
+      </div>
+      <div class="brand-text">
+        <div class="t1">Backup Console</div>
+        <div class="t2">v1.0</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <div class="nav-item active" data-view="dashboard" onclick="switchView('dashboard')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        <span>داشبورد</span>
+      </div>
+      <div class="nav-item" data-view="devices" onclick="switchView('devices')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><circle cx="7" cy="7" r=".6" fill="currentColor" stroke="none"/><circle cx="7" cy="17" r=".6" fill="currentColor" stroke="none"/></svg>
+        <span>دستگاه‌ها</span>
+      </div>
+      <div class="nav-item" data-view="backups" onclick="switchView('backups')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8"/><path d="M2 4h20l-2 4H4z"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+        <span>بکاپ‌ها</span>
+      </div>
+      <div class="nav-item" data-view="status" onclick="switchView('status')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+        <span>وضعیت اتصال</span>
+      </div>
+      <div class="nav-item adminOrOperatorOnly" data-view="discovery" onclick="switchView('discovery')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span>کشف خودکار</span>
+      </div>
+      <div class="nav-item" data-view="topology" onclick="switchView('topology')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><line x1="7" y1="7.5" x2="10.5" y2="16"/><line x1="17" y1="7.5" x2="13.5" y2="16"/><line x1="7.5" y1="6" x2="16.5" y2="6"/></svg>
+        <span>توپولوژی شبکه</span>
+      </div>
+      <div class="nav-item" data-view="logs" onclick="switchView('logs')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        <span>لاگ‌ها</span>
+      </div>
+      <div class="nav-item hidden" id="navUsers" data-view="users" onclick="switchView('users')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span>کاربران</span>
+      </div>
+      <div class="nav-item hidden" id="navRules" data-view="rules" onclick="switchView('rules')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        <span>استانداردهای مطابقت</span>
+      </div>
+      <div class="nav-item hidden" id="navNotify" data-view="notify" onclick="switchView('notify')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span>کانال‌های اعلان</span>
+      </div>
+    </nav>
+    <div class="nav-spacer"></div>
+    <div class="sidebar-foot">
+      <div class="user-chip">
+        <div class="avatar" id="avatarLetter">A</div>
+        <div>
+          <div class="uname" id="chipUsername">-</div>
+          <div class="urole" id="chipRole">-</div>
+        </div>
+      </div>
+      <button class="btn btn-ghost btn-block btn-sm" onclick="logout()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        خروج
+      </button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="pageTitle">داشبورد</h1>
+        <div class="sub" id="pageSub">نمای کلی وضعیت بکاپ‌گیری</div>
+      </div>
+      <button class="btn btn-ghost btn-sm burger" onclick="document.getElementById('sidebar').classList.toggle('open')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+    </header>
+
+    <div class="content">
+
+      <!-- ---------- DASHBOARD ---------- -->
+      <section class="view active" id="view-dashboard">
+        <div class="stat-grid">
+          <div class="stat-card">
+            <div class="icon-bg"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/></svg></div>
+            <div class="label">تعداد دستگاه‌ها</div>
+            <div class="value" id="statDevices">-</div>
+          </div>
+          <div class="stat-card">
+            <div class="icon-bg"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8"/><path d="M2 4h20l-2 4H4z"/></svg></div>
+            <div class="label">کل بکاپ‌ها</div>
+            <div class="value" id="statBackups">-</div>
+          </div>
+          <div class="stat-card">
+            <div class="icon-bg"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg></div>
+            <div class="label">موفق (۲۴ ساعت اخیر)</div>
+            <div class="value ok" id="statSuccess">-</div>
+          </div>
+          <div class="stat-card">
+            <div class="icon-bg"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></div>
+            <div class="label">ناموفق (۲۴ ساعت اخیر)</div>
+            <div class="value danger" id="statFailed">-</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>وضعیت زنده دستگاه‌ها</h2>
+            <a class="link" onclick="switchView('devices')">مشاهده همه</a>
+          </div>
+          <div class="panel-body" id="dashDeviceList"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>فعالیت اخیر</h2>
+            <a class="link" onclick="switchView('logs')">مشاهده همه</a>
+          </div>
+          <div class="panel-body" id="dashActivity"></div>
+        </div>
+      </section>
+
+      <!-- ---------- DEVICES ---------- -->
+      <section class="view" id="view-devices">
+        <div class="toolbar" style="justify-content:space-between">
+          <div class="tabs" id="deviceTypeTabs">
+            <button class="tab-btn active" data-type="" onclick="setDeviceTypeFilter('')">همه <span class="tab-count" id="countAll">0</span></button>
+            <button class="tab-btn" data-type="cisco" onclick="setDeviceTypeFilter('cisco')">Cisco <span class="tab-count" id="countCisco">0</span></button>
+            <button class="tab-btn" data-type="fortigate" onclick="setDeviceTypeFilter('fortigate')">FortiGate <span class="tab-count" id="countFortigate">0</span></button>
+          </div>
+          <button class="btn adminOrOperatorOnly" onclick="openAddDevice()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            افزودن دستگاه
+          </button>
+        </div>
+        <div class="device-grid" id="deviceGrid"></div>
+      </section>
+
+      <!-- ---------- BACKUPS ---------- -->
+      <section class="view" id="view-backups">
+        <div class="toolbar">
+          <select id="backupFilter" onchange="loadBackups()">
+            <option value="">همه دستگاه‌ها</option>
+          </select>
+        </div>
+        <div class="panel">
+          <div class="panel-body" style="padding-top:0">
+            <table>
+              <thead><tr><th>دستگاه</th><th>تاریخ</th><th class="mono">حجم</th><th>امتیاز مطابقت</th><th>Running/Startup</th><th></th><th></th></tr></thead>
+              <tbody id="backupTableBody"></tbody>
+            </table>
+            <div class="empty-state hidden" id="backupsEmpty">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6"><path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8"/><path d="M2 4h20l-2 4H4z"/></svg>
+              <div>هنوز بکاپی گرفته نشده</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- STATUS ---------- -->
+      <section class="view" id="view-status">
+        <div class="toolbar" style="justify-content:space-between">
+          <div class="sub" style="font-family:var(--font-mono); font-size:12px; color:var(--text-faint)">هر یک دقیقه به‌صورت خودکار بررسی می‌شود</div>
+          <button class="btn adminOrOperatorOnly" onclick="checkStatusNow()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            بررسی همین الان
+          </button>
+        </div>
+        <div class="panel">
+          <div class="panel-body" style="padding-top:0">
+            <table>
+              <thead><tr><th>دستگاه</th><th class="mono">آدرس:پورت</th><th>Ping (ICMP)</th><th>پورت SSH</th><th>ورود با یوزر/پسورد</th><th>وضعیت کلی</th><th>آخرین بررسی</th></tr></thead>
+              <tbody id="statusTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- DISCOVERY ---------- -->
+      <section class="view" id="view-discovery">
+        <div class="panel">
+          <div class="panel-body">
+            <div class="field"><label>رنج شبکه (CIDR)</label><input id="scanNetwork" placeholder="مثلا 192.168.1.0/24"></div>
+            <div class="field"><label>پورت برای بررسی</label><input id="scanPort" value="22"></div>
+            <div class="field"><label>نوع دستگاه</label>
+              <select id="scanType" style="width:100%" disabled>
+                <option value="cisco">Cisco (فعلاً فقط این نوع پشتیبانی می‌شود)</option>
+              </select>
+            </div>
+            <button class="btn" id="scanBtn" onclick="startScan()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              شروع اسکن
+            </button>
+            <div class="msg-box" id="scanMsg"></div>
+          </div>
+        </div>
+
+        <div class="panel hidden" id="scanProgressPanel">
+          <div class="panel-head"><h2>در حال اسکن...</h2></div>
+          <div class="panel-body">
+            <div style="background:var(--surface-2); border-radius:8px; height:8px; overflow:hidden; margin-bottom:10px">
+              <div id="scanProgressBar" style="background:var(--accent); height:100%; width:0%; transition:width .3s"></div>
+            </div>
+            <div class="sub mono" id="scanProgressText" style="font-size:12px; color:var(--text-faint)"></div>
+          </div>
+        </div>
+
+        <div class="panel hidden" id="scanResultsPanel">
+          <div class="panel-head"><h2>دستگاه‌های پیدا شده</h2></div>
+          <div class="panel-body" id="scanResultsBody"></div>
+        </div>
+      </section>
+
+      <!-- ---------- TOPOLOGY ---------- -->
+      <section class="view" id="view-topology">
+        <div class="toolbar" style="justify-content:space-between">
+          <div class="sub" style="font-family:var(--font-mono); font-size:12px; color:var(--text-faint)">بر اساس CDP و LLDP — فعلاً فقط دستگاه‌های Cisco</div>
+          <button class="btn adminOrOperatorOnly" id="topoScanBtn" onclick="startTopologyScan()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            اسکن توپولوژی
+          </button>
+        </div>
+
+        <div class="panel hidden" id="topoProgressPanel">
+          <div class="panel-body">
+            <div style="background:var(--surface-2); border-radius:8px; height:8px; overflow:hidden; margin-bottom:10px">
+              <div id="topoProgressBar" style="background:var(--accent); height:100%; width:0%; transition:width .3s"></div>
+            </div>
+            <div class="mono" id="topoProgressText" style="font-size:12px; color:var(--text-faint)"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-body">
+            <div style="display:flex; gap:16px; margin-bottom:14px; font-size:12px; color:var(--text-dim)">
+              <div style="display:flex; align-items:center; gap:6px"><span style="width:10px;height:10px;border-radius:50%;background:var(--accent);display:inline-block"></span> دستگاه تحت مدیریت</div>
+              <div style="display:flex; align-items:center; gap:6px"><span style="width:10px;height:10px;border-radius:50%;background:var(--surface-3);border:1px solid var(--border);display:inline-block"></span> همسایه شناسایی‌شده</div>
+            </div>
+            <div id="topologyGraph" style="width:100%; height:520px; background:var(--surface-2); border-radius:10px; overflow:hidden; position:relative"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- LOGS ---------- -->
+      <section class="view" id="view-logs">
+        <div class="panel">
+          <div class="panel-body" id="logsFull"></div>
+        </div>
+      </section>
+
+      <!-- ---------- COMPLIANCE RULES ---------- -->
+      <section class="view" id="view-rules">
+        <div class="toolbar" style="justify-content:space-between">
+          <div class="sub mono" style="font-size:12px; color:var(--text-faint)">این قوانین روی بکاپ‌های Cisco اعمال می‌شوند و در هر لحظه قابل تغییرند</div>
+          <button class="btn" onclick="openAddRule()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            افزودن قانون جدید
+          </button>
+        </div>
+        <div class="panel">
+          <div class="panel-body" style="padding-top:0">
+            <table>
+              <thead><tr><th>عنوان</th><th>نوع بررسی</th><th>شدت</th><th>وضعیت</th><th></th></tr></thead>
+              <tbody id="ruleTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- NOTIFICATIONS ---------- -->
+      <section class="view" id="view-notify">
+        <div class="toolbar" style="justify-content:space-between">
+          <div class="sub mono" style="font-size:12px; color:var(--text-faint)">هر بار بکاپ گرفته شود یا خطایی رخ دهد، پیام به کانال‌های فعال ارسال می‌شود</div>
+          <button class="btn" onclick="openAddChannel()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            افزودن کانال جدید
+          </button>
+        </div>
+        <div class="panel">
+          <div class="panel-body" style="padding-top:0">
+            <table>
+              <thead><tr><th>نام</th><th>نوع</th><th>ارسال برای</th><th>وضعیت</th><th></th></tr></thead>
+              <tbody id="channelTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- USERS ---------- -->
+      <section class="view" id="view-users">
+        <div class="toolbar">
+          <button class="btn" onclick="openAddUser()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            افزودن کاربر
+          </button>
+        </div>
+        <div class="panel">
+          <div class="panel-body" style="padding-top:0">
+            <table>
+              <thead><tr><th>نام کاربری</th><th>نقش</th><th>وضعیت</th><th></th></tr></thead>
+              <tbody id="userTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<!-- ================= MODALS ================= -->
+<div class="overlay hidden" id="modalAddDevice">
+  <div class="modal">
+    <h3>افزودن دستگاه جدید</h3>
+    <div class="field"><label>نام دستگاه</label><input id="dName" placeholder="مثلا Core-Switch-1"></div>
+    <div class="field"><label>آدرس IP یا هاست</label><input id="dHost" placeholder="192.168.1.1"></div>
+    <div class="field"><label>پورت</label><input id="dPort" value="22"></div>
+    <div class="field"><label>نوع دستگاه</label>
+      <select id="dType" style="width:100%">
+        <option value="cisco">Cisco</option>
+        <option value="fortigate">FortiGate</option>
+      </select>
+    </div>
+    <div class="field"><label>نام کاربری دستگاه</label><input id="dUser"></div>
+    <div class="field"><label>رمز عبور دستگاه</label><input id="dPass" type="password"></div>
+    <div class="field"><label>رمز Enable (اختیاری - فقط سیسکو)</label><input id="dEnable" type="password" placeholder="اگر دستگاه enable password دارد وارد کنید"></div>
+    <div class="field"><label>API Token (فقط FortiGate)</label><input id="dToken"></div>
+    <div class="field"><label>فاصله بکاپ خودکار (ساعت)</label><input id="dInterval" value="24"></div>
+    <div class="msg-box" id="devMsg"></div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modalAddDevice')">انصراف</button>
+      <button class="btn" onclick="createDevice()">افزودن دستگاه</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="modalEditDevice">
+  <div class="modal">
+    <h3>ویرایش دستگاه</h3>
+    <div class="field"><label>نام دستگاه</label><input id="eName"></div>
+    <div class="field"><label>آدرس IP یا هاست</label><input id="eHost"></div>
+    <div class="field"><label>پورت</label><input id="ePort"></div>
+    <div class="field"><label>نوع دستگاه</label>
+      <select id="eType" style="width:100%">
+        <option value="cisco">Cisco</option>
+        <option value="fortigate">FortiGate</option>
+      </select>
+    </div>
+    <div class="field"><label>نام کاربری دستگاه</label><input id="eUser"></div>
+    <div class="field"><label>رمز عبور دستگاه</label><input id="ePass" type="password" placeholder="برای تغییر ندادن خالی بگذارید"></div>
+    <div class="field"><label>رمز Enable (اختیاری - فقط سیسکو)</label><input id="eEnable" type="password" placeholder="برای تغییر ندادن خالی بگذارید"></div>
+    <div class="field"><label>API Token (فقط FortiGate)</label><input id="eToken" placeholder="برای تغییر ندادن خالی بگذارید"></div>
+    <div class="field"><label>فاصله بکاپ خودکار (ساعت)</label><input id="eInterval"></div>
+    <div class="toggle-row">
+      <span class="lbl">زمان‌بندی خودکار فعال باشد</span>
+      <label class="switch"><input type="checkbox" id="eActive"><span class="slider"></span></label>
+    </div>
+    <div class="msg-box" id="editDevMsg"></div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modalEditDevice')">انصراف</button>
+      <button class="btn" onclick="saveDeviceEdit()">ذخیره تغییرات</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="modalCompliance">
+  <div class="modal" style="max-width:520px">
+    <h3>گزارش مطابقت با Best Practice سیسکو</h3>
+    <div style="text-align:center; margin-bottom:16px">
+      <div class="mono" id="complianceScoreValue" style="font-size:36px; font-weight:800"></div>
+      <div style="font-size:12px; color:var(--text-faint)">امتیاز کلی مطابقت</div>
+    </div>
+    <div id="complianceList"></div>
+    <div class="modal-foot">
+      <button class="btn btn-block" onclick="closeModal('modalCompliance')">بستن</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="modalStartupDiff">
+  <div class="modal" style="max-width:640px">
+    <h3>تفاوت running-config و startup-config</h3>
+    <div style="font-size:12px; color:var(--text-faint); margin-bottom:10px">
+      خط‌های <span style="color:var(--danger)">قرمز</span> فقط در startup-config هستند (ذخیره شده روی دستگاه) و خط‌های <span style="color:var(--success)">سبز</span> فقط در running-config هستند (تغییرات هنوز ذخیره نشده).
+    </div>
+    <div id="startupDiffBody" class="mono" style="font-size:12px; max-height:400px; overflow-y:auto; background:var(--surface-2); border:1px solid var(--border); border-radius:var(--radius-sm); padding:12px;"></div>
+    <div class="modal-foot">
+      <button class="btn btn-block" onclick="closeModal('modalStartupDiff')">بستن</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="modalChannel">
+  <div class="modal">
+    <h3 id="channelModalTitle">افزودن کانال جدید</h3>
+    <div class="field"><label>نام کانال</label><input id="chName" placeholder="مثلا: گروه بله تیم شبکه"></div>
+    <div class="field"><label>نوع کانال</label>
+      <select id="chType" style="width:100%" onchange="updateChannelFields()">
+        <option value="bale">بله (Bale)</option>
+        <option value="telegram">تلگرام</option>
+        <option value="email">ایمیل</option>
+        <option value="webhook">وبهوک (Webhook)</option>
+      </select>
+    </div>
+
+    <div id="fieldsBaleTelegram">
+      <div class="field"><label>توکن ربات (Bot Token)</label><input id="chBotToken" class="mono" placeholder="برای تغییر ندادن خالی بگذارید"></div>
+      <div class="field"><label>Chat ID</label><input id="chChatId" class="mono" placeholder="مثلا: 123456789"></div>
+    </div>
+
+    <div id="fieldsEmail" class="hidden">
+      <div class="field"><label>آدرس سرور SMTP</label><input id="chSmtpHost" class="mono" placeholder="مثلا: smtp.gmail.com"></div>
+      <div class="field"><label>پورت SMTP</label><input id="chSmtpPort" class="mono" placeholder="مثلا: 587"></div>
+      <div class="field"><label>یوزرنیم SMTP</label><input id="chSmtpUser" placeholder="اختیاری"></div>
+      <div class="field"><label>رمز عبور SMTP</label><input id="chSmtpPass" type="password" placeholder="برای تغییر ندادن خالی بگذارید"></div>
+      <div class="field"><label>ایمیل فرستنده</label><input id="chFromEmail" class="mono"></div>
+      <div class="field"><label>ایمیل گیرنده</label><input id="chToEmail" class="mono"></div>
+    </div>
+
+    <div id="fieldsWebhook" class="hidden">
+      <div class="field"><label>آدرس Webhook</label><input id="chWebhookUrl" class="mono" placeholder="https://..."></div>
+    </div>
+
+    <div class="field"><label>ارسال برای</label>
+      <select id="chNotifyOn" style="width:100%">
+        <option value="failed">فقط وقتی خطا رخ دهد</option>
+        <option value="all">همه‌ی رویدادها (موفق و ناموفق)</option>
+      </select>
+    </div>
+    <div class="toggle-row">
+      <span class="lbl">این کانال فعال باشد</span>
+      <label class="switch"><input type="checkbox" id="chActive" checked><span class="slider"></span></label>
+    </div>
+    <div class="msg-box" id="channelMsg"></div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modalChannel')">انصراف</button>
+      <button class="btn" onclick="saveChannel()">ذخیره کانال</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="modalRule">
+  <div class="modal">
+    <h3 id="ruleModalTitle">افزودن قانون جدید</h3>
+    <div class="field"><label>عنوان قانون</label><input id="rTitle" placeholder="مثلا: غیرفعال بودن Telnet"></div>
+    <div class="field">
+      <label>الگو (Regex)</label>
+      <input id="rPattern" class="mono" placeholder="مثلا: transport input (telnet|all)">
+    </div>
+    <div class="field"><label>نوع بررسی</label>
+      <select id="rMatchType" style="width:100%">
+        <option value="must_contain">این الگو باید در کانفیگ وجود داشته باشد</option>
+        <option value="must_not_contain">این الگو نباید در کانفیگ وجود داشته باشد</option>
+      </select>
+    </div>
+    <div class="field"><label>شدت</label>
+      <select id="rSeverity" style="width:100%">
+        <option value="high">بحرانی</option>
+        <option value="medium">متوسط</option>
+        <option value="low">کم‌اهمیت</option>
+      </select>
+    </div>
+    <div class="field"><label>راهنمای اصلاح (وقتی قانون رعایت نشود نمایش داده می‌شود)</label>
+      <input id="rRecommendation" placeholder="مثلا: روی خطوط vty دستور transport input ssh را بزنید">
+    </div>
+    <div class="toggle-row">
+      <span class="lbl">این قانون فعال باشد</span>
+      <label class="switch"><input type="checkbox" id="rActive" checked><span class="slider"></span></label>
+    </div>
+    <div class="msg-box" id="ruleMsg"></div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modalRule')">انصراف</button>
+      <button class="btn" onclick="saveRule()">ذخیره قانون</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="modalAddUser">
+  <div class="modal">
+    <h3>افزودن کاربر جدید</h3>
+    <div class="field"><label>نام کاربری</label><input id="uName"></div>
+    <div class="field"><label>رمز عبور</label><input id="uPass" type="password"></div>
+    <div class="field"><label>نقش</label>
+      <select id="uRole" style="width:100%">
+        <option value="viewer">viewer — فقط مشاهده</option>
+        <option value="operator">operator — مدیریت دستگاه‌ها و بکاپ</option>
+        <option value="admin">admin — دسترسی کامل</option>
+      </select>
+    </div>
+    <div class="msg-box" id="userMsg"></div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeModal('modalAddUser')">انصراف</button>
+      <button class="btn" onclick="createUser()">افزودن کاربر</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const BACKEND = window.location.protocol + "//" + window.location.hostname + ":8000";
+let token = localStorage.getItem("token") || "";
+let role = localStorage.getItem("role") || "";
+let username = localStorage.getItem("username") || "";
+let editingDeviceId = null;
+let devicesCache = [];
+let currentDeviceTypeFilter = "";
+
+/* ---------- helpers ---------- */
+function authHeaders(){ return {"Authorization":"Bearer "+token, "Content-Type":"application/json"}; }
+
+function timeAgo(iso){
+  if(!iso) return "هنوز گرفته نشده";
+  const d = new Date(iso.endsWith("Z") ? iso : iso + "Z");
+  const diffSec = Math.floor((Date.now() - d.getTime())/1000);
+  if(diffSec < 60) return "چند لحظه پیش";
+  if(diffSec < 3600) return Math.floor(diffSec/60) + " دقیقه پیش";
+  if(diffSec < 86400) return Math.floor(diffSec/3600) + " ساعت پیش";
+  return Math.floor(diffSec/86400) + " روز پیش";
+}
+function fullDate(iso){
+  const d = new Date(iso.endsWith("Z") ? iso : iso + "Z");
+  return d.toLocaleString("fa-IR");
+}
+function statusLabel(status){
+  if(status === "online") return "آنلاین";
+  if(status === "partial") return "نسبی";
+  if(status === "offline") return "آفلاین";
+  return "بررسی نشده";
+}
+
+function openModal(id){ document.getElementById(id).classList.remove("hidden"); }
+function closeModal(id){ document.getElementById(id).classList.add("hidden"); }
+
+/* ---------- auth ---------- */
+async function login(){
+  const u = document.getElementById("loginUser").value;
+  const p = document.getElementById("loginPass").value;
+  const res = await fetch(BACKEND + "/api/auth/login", {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({username:u, password:p})
+  });
+  if(!res.ok){
+    document.getElementById("loginMsg").innerText = "نام کاربری یا رمز عبور اشتباه است";
+    return;
+  }
+  const data = await res.json();
+  token = data.access_token; role = data.role; username = data.username;
+  localStorage.setItem("token", token);
+  localStorage.setItem("role", role);
+  localStorage.setItem("username", username);
+  enterApp();
+}
+function logout(){
+  localStorage.removeItem("token"); localStorage.removeItem("role"); localStorage.removeItem("username");
+  token=""; role=""; username="";
+  document.getElementById("appShell").classList.add("hidden");
+  document.getElementById("loginScreen").classList.remove("hidden");
+  document.getElementById("loginUser").value=""; document.getElementById("loginPass").value="";
+}
+
+function enterApp(){
+  document.getElementById("loginScreen").classList.add("hidden");
+  document.getElementById("appShell").classList.remove("hidden");
+  const roleNames = {admin:"ادمین", operator:"اپراتور", viewer:"فقط مشاهده"};
+  document.getElementById("chipUsername").innerText = username;
+  document.getElementById("chipRole").innerText = roleNames[role] || role;
+  document.getElementById("avatarLetter").innerText = (username[0]||"?").toUpperCase();
+
+  const canManage = (role === "admin" || role === "operator");
+  document.querySelectorAll(".adminOrOperatorOnly").forEach(el => el.classList.toggle("hidden", !canManage));
+  document.getElementById("navUsers").classList.toggle("hidden", role !== "admin");
+  document.getElementById("navRules").classList.toggle("hidden", role !== "admin");
+  document.getElementById("navNotify").classList.toggle("hidden", role !== "admin");
+
+  loadEverything();
+  setInterval(async () => {
+    await loadDevices();
+    renderStatusTable();
+    if(document.getElementById("view-dashboard").classList.contains("active")) renderDashboard();
+  }, 30000);
+}
+
+/* ---------- view switching ---------- */
+function switchView(name){
+  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+  document.getElementById("view-" + name).classList.add("active");
+  document.querySelectorAll(".nav-item").forEach(n => n.classList.toggle("active", n.dataset.view === name));
+  const titles = {
+    dashboard:["داشبورد","نمای کلی وضعیت بکاپ‌گیری"],
+    devices:["دستگاه‌ها","مدیریت تجهیزات متصل"],
+    backups:["بکاپ‌ها","تاریخچه فایل‌های بکاپ گرفته‌شده"],
+    status:["وضعیت اتصال","بررسی زنده دسترسی به دستگاه‌ها"],
+    discovery:["کشف خودکار","اسکن رنج شبکه برای پیدا کردن تجهیزات"],
+    topology:["توپولوژی شبکه","نقشه اتصال دستگاه‌ها بر اساس CDP/LLDP"],
+    logs:["لاگ‌ها","رویدادهای اخیر سیستم"],
+    users:["کاربران","مدیریت دسترسی کاربران"],
+    rules:["استانداردهای مطابقت","تعریف و ویرایش قوانین بررسی کانفیگ"],
+    notify:["کانال‌های اعلان","ارسال لاگ به بله، تلگرام، ایمیل و..."]
+  };
+  document.getElementById("pageTitle").innerText = titles[name][0];
+  document.getElementById("pageSub").innerText = titles[name][1];
+  document.getElementById("sidebar").classList.remove("open");
+  if(name === "topology") loadTopologyGraph();
+  if(name === "rules") loadRules();
+  if(name === "notify") loadChannels();
+}
+
+/* ---------- load everything ---------- */
+async function loadEverything(){
+  await loadDevices();
+  await loadBackups();
+  await loadLogs();
+  if(role === "admin") await loadUsers();
+  renderDashboard();
+  renderStatusTable();
+}
+
+/* ---------- status ---------- */
+function renderStatusTable(){
+  const tbody = document.getElementById("statusTableBody");
+  if(devicesCache.length === 0){
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-faint);padding:30px">هنوز دستگاهی اضافه نشده</td></tr>`;
+    return;
+  }
+  function miniBadge(status){
+    if(status === null || status === undefined) return `<span style="color:var(--text-faint)">—</span>`;
+    const cls = status === "online" ? "status-online" : "status-offline";
+    return `<span class="badge ${cls}">${statusLabel(status)}</span>`;
+  }
+  tbody.innerHTML = devicesCache.map(d => {
+    const overallCls = d.last_status === "online" ? "status-online" : (d.last_status === "partial" ? "status-partial" : (d.last_status === "offline" ? "status-offline" : "status-unknown"));
+    return `<tr>
+      <td>${d.name}</td>
+      <td class="mono">${d.host}:${d.port}</td>
+      <td>${miniBadge(d.ping_status)}</td>
+      <td>${miniBadge(d.port_status)}</td>
+      <td>${miniBadge(d.ssh_status)}</td>
+      <td><span class="badge ${overallCls}">${statusLabel(d.last_status)}</span></td>
+      <td class="mono">${d.last_checked_at ? timeAgo(d.last_checked_at) : "—"}</td>
+    </tr>`;
+  }).join("");
+}
+
+async function checkStatusNow(){
+  await fetch(BACKEND + "/api/devices/check-status", {method:"POST", headers:authHeaders()});
+  setTimeout(async () => { await loadDevices(); renderStatusTable(); renderDeviceGrid(); }, 4000);
+}
+
+/* ---------- network discovery ---------- */
+let scanPollTimer = null;
+
+async function startScan(){
+  const network = document.getElementById("scanNetwork").value.trim();
+  const port = parseInt(document.getElementById("scanPort").value || "22");
+  const msg = document.getElementById("scanMsg");
+  msg.className = "msg-box"; msg.innerText = "";
+
+  if(!network){
+    msg.className = "msg-box err";
+    msg.innerText = "لطفاً رنج شبکه را وارد کنید، مثلاً 192.168.1.0/24";
+    return;
+  }
+
+  document.getElementById("scanBtn").disabled = true;
+  document.getElementById("scanResultsPanel").classList.add("hidden");
+  document.getElementById("scanProgressPanel").classList.remove("hidden");
+  document.getElementById("scanProgressBar").style.width = "0%";
+  document.getElementById("scanProgressText").innerText = "در حال شروع اسکن...";
+
+  const res = await fetch(BACKEND + "/api/discovery/scan", {
+    method:"POST", headers: authHeaders(), body: JSON.stringify({network, port})
+  });
+  if(!res.ok){
+    const err = await res.json();
+    msg.className = "msg-box err";
+    msg.innerText = err.detail || "خطا در شروع اسکن";
+    document.getElementById("scanProgressPanel").classList.add("hidden");
+    document.getElementById("scanBtn").disabled = false;
+    return;
+  }
+  const data = await res.json();
+  pollScan(data.task_id, port);
+}
+
+function pollScan(taskId, port){
+  if(scanPollTimer) clearInterval(scanPollTimer);
+  scanPollTimer = setInterval(async () => {
+    const res = await fetch(BACKEND + "/api/discovery/scan/" + taskId, {headers: authHeaders()});
+    if(!res.ok) return;
+    const data = await res.json();
+
+    if(data.state === "progress"){
+      const pct = data.total ? Math.round((data.current / data.total) * 100) : 0;
+      document.getElementById("scanProgressBar").style.width = pct + "%";
+      document.getElementById("scanProgressText").innerText =
+        `${data.current} از ${data.total} آی‌پی بررسی شد — ${data.found} دستگاه پیدا شد`;
+    } else if(data.state === "success"){
+      clearInterval(scanPollTimer);
+      document.getElementById("scanProgressPanel").classList.add("hidden");
+      document.getElementById("scanBtn").disabled = false;
+      renderScanResults(data.found || [], port);
+    } else if(data.state === "failed"){
+      clearInterval(scanPollTimer);
+      document.getElementById("scanProgressPanel").classList.add("hidden");
+      document.getElementById("scanBtn").disabled = false;
+      const msg = document.getElementById("scanMsg");
+      msg.className = "msg-box err";
+      msg.innerText = data.error || "اسکن با خطا مواجه شد";
+    }
+  }, 1500);
+}
+
+function renderScanResults(found, port){
+  const panel = document.getElementById("scanResultsPanel");
+  const body = document.getElementById("scanResultsBody");
+  panel.classList.remove("hidden");
+
+  const existingHosts = devicesCache.map(d => d.host);
+
+  if(found.length === 0){
+    body.innerHTML = `<div class="empty-state">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <div>هیچ دستگاهی روی این رنج پیدا نشد</div></div>`;
+    return;
+  }
+
+  body.innerHTML = found.map(ip => {
+    const already = existingHosts.includes(ip);
+    return `<div class="feed-item">
+      <span class="led ok"></span>
+      <div style="flex:1; display:flex; justify-content:space-between; align-items:center">
+        <div>
+          <div class="fmsg mono">${ip}</div>
+          <div class="ftime">پورت ${port} باز است</div>
+        </div>
+        ${already
+          ? `<span style="font-size:12px; color:var(--text-faint)">قبلاً اضافه شده</span>`
+          : `<button class="btn btn-sm" onclick="openAddDevice('${ip}','cisco')">افزودن</button>`}
+      </div>
+    </div>`;
+  }).join("");
+}
+
+/* ---------- devices ---------- */
+async function loadDevices(){
+  const res = await fetch(BACKEND + "/api/devices/", {headers: authHeaders()});
+  if(!res.ok) return;
+  devicesCache = await res.json();
+  renderDeviceGrid();
+  renderBackupFilter();
+}
+
+function setDeviceTypeFilter(type){
+  currentDeviceTypeFilter = type;
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.type === type));
+  renderDeviceGrid();
+}
+
+function renderDeviceGrid(){
+  const grid = document.getElementById("deviceGrid");
+  const canManage = (role === "admin" || role === "operator");
+
+  document.getElementById("countAll").innerText = devicesCache.length;
+  document.getElementById("countCisco").innerText = devicesCache.filter(d => d.device_type === "cisco").length;
+  document.getElementById("countFortigate").innerText = devicesCache.filter(d => d.device_type === "fortigate").length;
+
+  const list = currentDeviceTypeFilter ? devicesCache.filter(d => d.device_type === currentDeviceTypeFilter) : devicesCache;
+
+  if(list.length === 0){
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/></svg>
+      <div>${devicesCache.length === 0 ? "هنوز دستگاهی اضافه نشده" : "دستگاهی از این نوع وجود ندارد"}</div></div>`;
+    return;
+  }
+  grid.innerHTML = list.map(d => {
+    const ledClass = d.last_status === "online" ? "ok" : (d.last_status === "partial" ? "warn" : (d.last_status === "offline" ? "fail" : "idle"));
+    const actions = canManage ? `
+      <button class="btn btn-sm" onclick="triggerBackup(${d.id})">گرفتن بکاپ</button>
+      <button class="btn btn-ghost btn-sm" onclick="openEditDevice(${d.id})">ویرایش</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteDevice(${d.id})">حذف</button>
+    ` : `<span style="font-size:12px;color:var(--text-faint)">فقط مشاهده</span>`;
+    return `
+    <div class="device-card">
+      <div class="dc-head">
+        <div class="dc-title">
+          <span class="led ${ledClass} ${d.last_status === 'online' ? 'pulse':''}"></span>
+          <span class="name">${d.name}</span>
+        </div>
+        <span class="badge ${d.device_type}">${d.device_type}</span>
+      </div>
+      <div class="dc-row"><span>هاست</span><span class="v">${d.host}:${d.port}</span></div>
+      <div class="dc-row"><span>اتصال</span><span class="v">${statusLabel(d.last_status)}</span></div>
+      <div class="dc-row"><span>آخرین بکاپ</span><span class="v">${timeAgo(d.last_backup_at)}</span></div>
+      <div class="dc-row"><span>زمان‌بندی</span><span class="v">هر ${d.backup_interval_hours} ساعت ${d.is_active ? '' : '(غیرفعال)'}</span></div>
+      ${d.config_mismatch ? '<div class="dc-row"><span style="color:var(--danger)">⚠ عدم تطابق</span><span class="v" style="color:var(--danger)">running ≠ startup</span></div>' : ''}
+      <div class="dc-actions">${actions}</div>
+    </div>`;
+  }).join("");
+}
+
+function openAddDevice(prefillHost, prefillType){
+  document.getElementById("devMsg").innerText = "";
+  if(prefillHost){
+    document.getElementById("dHost").value = prefillHost;
+    document.getElementById("dType").value = prefillType || "cisco";
+    document.getElementById("dName").focus();
+  }
+  openModal("modalAddDevice");
+}
+
+async function createDevice(){
+  const msg = document.getElementById("devMsg");
+  const name = document.getElementById("dName").value.trim();
+  const host = document.getElementById("dHost").value.trim();
+  const port = document.getElementById("dPort").value.trim();
+  const type = document.getElementById("dType").value;
+  const user = document.getElementById("dUser").value.trim();
+  const pass = document.getElementById("dPass").value;
+  const token = document.getElementById("dToken").value.trim();
+
+  if(!name || !host || !user || !pass){
+    msg.className = "msg-box err";
+    msg.innerText = "پر کردن نام دستگاه، آدرس، نام کاربری و رمز عبور اجباری است";
+    return;
+  }
+  const portNum = parseInt(port || "22");
+  if(!portNum || portNum < 1 || portNum > 65535){
+    msg.className = "msg-box err";
+    msg.innerText = "پورت باید عددی بین ۱ تا ۶۵۵۳۵ باشد";
+    return;
+  }
+  if(type === "fortigate" && !token){
+    msg.className = "msg-box err";
+    msg.innerText = "برای دستگاه FortiGate وارد کردن API Token اجباری است";
+    return;
+  }
+
+  const body = {
+    name, host, port: portNum, device_type: type,
+    username: user, password: pass,
+    api_token: token || null,
+    enable_password: document.getElementById("dEnable").value || null,
+    backup_interval_hours: parseInt(document.getElementById("dInterval").value || "24")
+  };
+  const res = await fetch(BACKEND + "/api/devices/", {method:"POST", headers:authHeaders(), body:JSON.stringify(body)});
+  if(res.ok){
+    closeModal("modalAddDevice");
+    ["dName","dHost","dUser","dPass","dEnable","dToken"].forEach(id => document.getElementById(id).value="");
+    document.getElementById("dPort").value = "22";
+    document.getElementById("dInterval").value = "24";
+    await loadDevices(); renderDashboard();
+  } else {
+    const err = await res.json();
+    msg.className = "msg-box err";
+    msg.innerText = typeof err.detail === "string" ? err.detail : "اطلاعات وارد شده معتبر نیست، فیلدها را بررسی کنید";
+  }
+}
+
+function openEditDevice(id){
+  const d = devicesCache.find(x => x.id === id);
+  if(!d) return;
+  editingDeviceId = id;
+  document.getElementById("eName").value = d.name;
+  document.getElementById("eHost").value = d.host;
+  document.getElementById("ePort").value = d.port;
+  document.getElementById("eType").value = d.device_type;
+  document.getElementById("eUser").value = d.username;
+  document.getElementById("ePass").value = "";
+  document.getElementById("eEnable").value = "";
+  document.getElementById("eToken").value = "";
+  document.getElementById("eInterval").value = d.backup_interval_hours;
+  document.getElementById("eActive").checked = d.is_active;
+  document.getElementById("editDevMsg").innerText = "";
+  openModal("modalEditDevice");
+}
+
+async function saveDeviceEdit(){
+  const msg = document.getElementById("editDevMsg");
+  const name = document.getElementById("eName").value.trim();
+  const host = document.getElementById("eHost").value.trim();
+  const port = parseInt(document.getElementById("ePort").value || "0");
+  const user = document.getElementById("eUser").value.trim();
+
+  if(!name || !host || !user){
+    msg.className = "msg-box err";
+    msg.innerText = "نام دستگاه، آدرس و نام کاربری نمی‌توانند خالی باشند";
+    return;
+  }
+  if(!port || port < 1 || port > 65535){
+    msg.className = "msg-box err";
+    msg.innerText = "پورت باید عددی بین ۱ تا ۶۵۵۳۵ باشد";
+    return;
+  }
+
+  const body = {
+    name, host, port,
+    device_type: document.getElementById("eType").value,
+    username: user,
+    backup_interval_hours: parseInt(document.getElementById("eInterval").value || "24"),
+    is_active: document.getElementById("eActive").checked
+  };
+  const pass = document.getElementById("ePass").value;
+  const tok = document.getElementById("eToken").value.trim();
+  const enablePass = document.getElementById("eEnable").value;
+  if(pass) body.password = pass;
+  if(tok) body.api_token = tok;
+  if(enablePass) body.enable_password = enablePass;
+
+  const res = await fetch(BACKEND + "/api/devices/" + editingDeviceId, {method:"PATCH", headers:authHeaders(), body:JSON.stringify(body)});
+  if(res.ok){
+    closeModal("modalEditDevice");
+    await loadDevices(); renderDashboard();
+  } else {
+    const err = await res.json();
+    msg.className = "msg-box err";
+    msg.innerText = typeof err.detail === "string" ? err.detail : "اطلاعات وارد شده معتبر نیست";
+  }
+}
+
+async function triggerBackup(id){
+  await fetch(BACKEND + "/api/backups/trigger/" + id, {method:"POST", headers:authHeaders()});
+  setTimeout(async () => { await loadBackups(); await loadLogs(); renderDashboard(); }, 3000);
+}
+
+async function deleteDevice(id){
+  if(!confirm("این دستگاه و همه بکاپ‌های آن حذف می‌شود. مطمئن هستید؟")) return;
+  await fetch(BACKEND + "/api/devices/" + id, {method:"DELETE", headers:authHeaders()});
+  await loadDevices(); await loadBackups(); renderDashboard();
+}
+
+/* ---------- backups ---------- */
+function renderBackupFilter(){
+  const sel = document.getElementById("backupFilter");
+  const current = sel.value;
+  sel.innerHTML = '<option value="">همه دستگاه‌ها</option>' +
+    devicesCache.map(d => `<option value="${d.id}">${d.name}</option>`).join("");
+  sel.value = current;
+}
+
+async function loadBackups(){
+  const deviceId = document.getElementById("backupFilter") ? document.getElementById("backupFilter").value : "";
+  const url = BACKEND + "/api/backups/" + (deviceId ? "?device_id=" + deviceId : "");
+  const res = await fetch(url, {headers: authHeaders()});
+  if(!res.ok) return;
+  const items = await res.json();
+  const tbody = document.getElementById("backupTableBody");
+  document.getElementById("backupsEmpty").classList.toggle("hidden", items.length > 0);
+  tbody.innerHTML = items.map(b => {
+    const dev = devicesCache.find(d => d.id === b.device_id);
+    const kb = (b.size_bytes/1024).toFixed(1);
+    const deleteBtn = role === "admin"
+      ? `<a class="link" style="color:var(--danger)" onclick="deleteBackup(${b.id})">حذف</a>`
+      : "";
+    let scoreCell = `<span style="color:var(--text-faint)">—</span>`;
+    if(b.compliance_score !== null && b.compliance_score !== undefined){
+      const cls = b.compliance_score >= 80 ? "status-online" : (b.compliance_score >= 50 ? "" : "status-offline");
+      const color = b.compliance_score >= 80 ? "var(--success)" : (b.compliance_score >= 50 ? "var(--warn)" : "var(--danger)");
+      scoreCell = `<a class="link" style="color:${color}" onclick="openCompliance(${b.id})">${b.compliance_score}٪ مشاهده جزئیات</a>`;
+    }
+    let startupCell = `<span style="color:var(--text-faint)">—</span>`;
+    if(b.has_startup_mismatch === true){
+      startupCell = `<a class="link" style="color:var(--danger)" onclick="openStartupDiff(${b.id})">⚠ متفاوت — مشاهده تفاوت</a>`;
+    } else if(b.has_startup_mismatch === false){
+      startupCell = `<span style="color:var(--success)">✓ یکسان</span>`;
+    }
+    return `<tr>
+      <td>${dev ? dev.name : "دستگاه #" + b.device_id}</td>
+      <td class="mono">${fullDate(b.created_at)}</td>
+      <td class="mono">${kb} KB</td>
+      <td>${scoreCell}</td>
+      <td>${startupCell}</td>
+      <td><a class="link" onclick="downloadBackup(${b.id})">دانلود</a></td>
+      <td>${deleteBtn}</td>
+    </tr>`;
+  }).join("");
+}
+
+async function openStartupDiff(backupId){
+  const res = await fetch(BACKEND + "/api/backups/" + backupId + "/startup-diff", {headers: authHeaders()});
+  if(!res.ok){ alert("گزارش مقایسه‌ای برای این بکاپ موجود نیست"); return; }
+  const data = await res.json();
+  const lines = (data.diff_text || "").split("\n");
+  document.getElementById("startupDiffBody").innerHTML = lines.map(line => {
+    let color = "var(--text-dim)";
+    if(line.startsWith("+") && !line.startsWith("+++")) color = "var(--success)";
+    else if(line.startsWith("-") && !line.startsWith("---")) color = "var(--danger)";
+    else if(line.startsWith("@@")) color = "var(--accent)";
+    const escaped = line.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    return `<div style="color:${color}; white-space:pre">${escaped || "&nbsp;"}</div>`;
+  }).join("");
+  openModal("modalStartupDiff");
+}
+
+async function openCompliance(backupId){
+  const res = await fetch(BACKEND + "/api/backups/" + backupId + "/compliance", {headers: authHeaders()});
+  if(!res.ok){ alert("گزارش مطابقتی برای این بکاپ موجود نیست"); return; }
+  const data = await res.json();
+  const color = data.score >= 80 ? "var(--success)" : (data.score >= 50 ? "var(--warn)" : "var(--danger)");
+  document.getElementById("complianceScoreValue").innerText = data.score + "٪";
+  document.getElementById("complianceScoreValue").style.color = color;
+  const sevNames = {high:"حیاتی", medium:"متوسط", low:"کم‌اهمیت"};
+  const sevColors = {high:"var(--danger)", medium:"var(--warn)", low:"var(--text-faint)"};
+  document.getElementById("complianceList").innerHTML = data.findings.map(f => `
+    <div class="feed-item">
+      <span class="led ${f.passed ? 'ok' : 'fail'}"></span>
+      <div style="flex:1">
+        <div class="fmsg">${f.title}
+          <span class="badge" style="background:transparent;color:${sevColors[f.severity]};padding:0 0 0 6px">${sevNames[f.severity]}</span>
+        </div>
+        ${f.passed ? '' : `<div class="ftime" style="color:var(--text-dim)">${f.recommendation}</div>`}
+      </div>
+    </div>`).join("");
+  openModal("modalCompliance");
+}
+
+async function deleteBackup(id){
+  if(!confirm("این بکاپ برای همیشه حذف می‌شود. مطمئن هستید؟")) return;
+  const res = await fetch(BACKEND + "/api/backups/" + id, {method:"DELETE", headers:authHeaders()});
+  if(res.ok){
+    await loadBackups();
+  } else {
+    alert("خطا در حذف بکاپ");
+  }
+}
+
+async function downloadBackup(id){
+  const res = await fetch(BACKEND + "/api/backups/download/" + id, {headers: authHeaders()});
+  let filename = "backup_" + id + ".cfg";
+  const disposition = res.headers.get("Content-Disposition");
+  if(disposition){ const m = disposition.match(/filename="?([^"]+)"?/); if(m) filename = m[1]; }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href = url; a.download = filename; a.click();
+}
+
+/* ---------- logs ---------- */
+async function loadLogs(){
+  const res = await fetch(BACKEND + "/api/logs/", {headers: authHeaders()});
+  if(!res.ok) return;
+  const items = await res.json();
+  window.__logsCache = items;
+  const full = document.getElementById("logsFull");
+  if(items.length === 0){
+    full.innerHTML = `<div class="empty-state">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/></svg>
+      <div>هنوز لاگی ثبت نشده</div></div>`;
+  } else {
+    full.innerHTML = items.map(l => feedItemHtml(l)).join("");
+  }
+}
+function feedItemHtml(l){
+  const ledClass = l.status === "success" ? "ok" : "fail";
+  return `<div class="feed-item">
+    <span class="led ${ledClass}"></span>
+    <div style="flex:1">
+      <div class="fmsg">${l.message || (l.status === "success" ? "عملیات موفق" : "عملیات ناموفق")}</div>
+      <div class="ftime">${fullDate(l.created_at)}</div>
+    </div>
+  </div>`;
+}
+
+/* ---------- users ---------- */
+async function loadUsers(){
+  const res = await fetch(BACKEND + "/api/users/", {headers: authHeaders()});
+  if(!res.ok) return;
+  const items = await res.json();
+  const tbody = document.getElementById("userTableBody");
+  tbody.innerHTML = items.map(u => `<tr>
+    <td>${u.username}</td>
+    <td><span class="badge" style="background:var(--surface-3);color:var(--text-dim)">${u.role}</span></td>
+    <td>${u.is_active ? '<span style="color:var(--success)">فعال</span>' : '<span style="color:var(--text-faint)">غیرفعال</span>'}</td>
+    <td style="display:flex;gap:7px">
+      <button class="btn btn-ghost btn-sm" onclick="toggleUser(${u.id}, ${!u.is_active})">${u.is_active ? 'غیرفعال کردن' : 'فعال کردن'}</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteUser(${u.id})">حذف</button>
+    </td>
+  </tr>`).join("");
+}
+
+function openAddUser(){
+  document.getElementById("userMsg").innerText = "";
+  openModal("modalAddUser");
+}
+
+async function createUser(){
+  const body = {
+    username: document.getElementById("uName").value,
+    password: document.getElementById("uPass").value,
+    role: document.getElementById("uRole").value
+  };
+  const res = await fetch(BACKEND + "/api/users/", {method:"POST", headers:authHeaders(), body:JSON.stringify(body)});
+  const msg = document.getElementById("userMsg");
+  if(res.ok){
+    closeModal("modalAddUser");
+    document.getElementById("uName").value=""; document.getElementById("uPass").value="";
+    await loadUsers();
+  } else {
+    const err = await res.json();
+    msg.className = "msg-box err"; msg.innerText = err.detail || "خطا در افزودن کاربر";
+  }
+}
+
+async function toggleUser(id, newStatus){
+  await fetch(BACKEND + "/api/users/" + id, {method:"PATCH", headers:authHeaders(), body:JSON.stringify({is_active:newStatus})});
+  await loadUsers();
+}
+async function deleteUser(id){
+  if(!confirm("این کاربر دیگر نمی‌تواند وارد سیستم شود. مطمئن هستید؟")) return;
+  await fetch(BACKEND + "/api/users/" + id, {method:"DELETE", headers:authHeaders()});
+  await loadUsers();
+}
+
+/* ---------- dashboard ---------- */
+function renderDashboard(){
+  document.getElementById("statDevices").innerText = devicesCache.length;
+  const backupRows = document.querySelectorAll("#backupTableBody tr");
+  fetch(BACKEND + "/api/backups/", {headers: authHeaders()}).then(r => r.json()).then(items => {
+    document.getElementById("statBackups").innerText = items.length;
+    const now = Date.now();
+    const last24 = items.filter(b => (now - new Date(b.created_at + "Z").getTime()) < 86400000);
+    document.getElementById("statSuccess").innerText = last24.length;
+  }).catch(()=>{});
+
+  const logs = window.__logsCache || [];
+  const now = Date.now();
+  const last24Logs = logs.filter(l => (now - new Date(l.created_at + "Z").getTime()) < 86400000);
+  const failed = last24Logs.filter(l => l.status !== "success");
+  document.getElementById("statFailed").innerText = failed.length;
+
+  const dashList = document.getElementById("dashDeviceList");
+  if(devicesCache.length === 0){
+    dashList.innerHTML = `<div class="empty-state">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/></svg>
+      <div>هنوز دستگاهی اضافه نشده</div></div>`;
+  } else {
+    dashList.innerHTML = devicesCache.slice(0,6).map(d => {
+      const ledClass = d.last_status === "online" ? "ok" : (d.last_status === "partial" ? "warn" : (d.last_status === "offline" ? "fail" : "idle"));
+      return `<div class="feed-item">
+        <span class="led ${ledClass} ${d.last_status === 'online' ? 'pulse':''}"></span>
+        <div style="flex:1;display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div class="fmsg">${d.name} <span class="mono" style="color:var(--text-faint);font-size:11.5px">${d.host}</span></div>
+            <div class="ftime">آخرین بکاپ: ${timeAgo(d.last_backup_at)}</div>
+          </div>
+          <span class="badge ${d.device_type}">${d.device_type}</span>
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  const dashActivity = document.getElementById("dashActivity");
+  if(logs.length === 0){
+    dashActivity.innerHTML = `<div class="empty-state"><div>هنوز فعالیتی ثبت نشده</div></div>`;
+  } else {
+    dashActivity.innerHTML = logs.slice(0,6).map(l => feedItemHtml(l)).join("");
+  }
+}
+
+/* ---------- network topology ---------- */
+let topoPollTimer = null;
+
+async function startTopologyScan(){
+  document.getElementById("topoScanBtn").disabled = true;
+  document.getElementById("topoProgressPanel").classList.remove("hidden");
+  document.getElementById("topoProgressBar").style.width = "0%";
+  document.getElementById("topoProgressText").innerText = "در حال شروع اسکن...";
+
+  const res = await fetch(BACKEND + "/api/topology/scan", {method:"POST", headers: authHeaders()});
+  if(!res.ok){
+    document.getElementById("topoProgressPanel").classList.add("hidden");
+    document.getElementById("topoScanBtn").disabled = false;
+    alert("خطا در شروع اسکن توپولوژی");
+    return;
+  }
+  const data = await res.json();
+  pollTopologyScan(data.task_id);
+}
+
+function pollTopologyScan(taskId){
+  if(topoPollTimer) clearInterval(topoPollTimer);
+  topoPollTimer = setInterval(async () => {
+    const res = await fetch(BACKEND + "/api/topology/scan/" + taskId, {headers: authHeaders()});
+    if(!res.ok) return;
+    const data = await res.json();
+
+    if(data.state === "progress"){
+      const pct = data.total ? Math.round((data.current / data.total) * 100) : 0;
+      document.getElementById("topoProgressBar").style.width = pct + "%";
+      document.getElementById("topoProgressText").innerText = `${data.current} از ${data.total} دستگاه بررسی شد`;
+    } else if(data.state === "success"){
+      clearInterval(topoPollTimer);
+      document.getElementById("topoProgressPanel").classList.add("hidden");
+      document.getElementById("topoScanBtn").disabled = false;
+      loadTopologyGraph();
+    } else if(data.state === "failed"){
+      clearInterval(topoPollTimer);
+      document.getElementById("topoProgressPanel").classList.add("hidden");
+      document.getElementById("topoScanBtn").disabled = false;
+      alert(data.error || "اسکن توپولوژی با خطا مواجه شد");
+    }
+  }, 1500);
+}
+
+async function loadTopologyGraph(){
+  const res = await fetch(BACKEND + "/api/topology/graph", {headers: authHeaders()});
+  if(!res.ok) return;
+  const data = await res.json();
+  drawTopologyGraph(data.nodes, data.edges);
+}
+
+function drawTopologyGraph(nodes, edges){
+  const container = document.getElementById("topologyGraph");
+  container.innerHTML = "";
+
+  if(nodes.length === 0){
+    container.innerHTML = `<div class="empty-state" style="padding-top:180px">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/></svg>
+      <div>هنوز داده‌ای موجود نیست — «اسکن توپولوژی» را بزنید</div></div>`;
+    return;
+  }
+
+  const width = container.clientWidth || 800;
+  const height = 520;
+
+  const nodesCopy = nodes.map(n => Object.assign({}, n));
+  const edgesCopy = edges.map(e => Object.assign({}, e));
+
+  const svg = d3.select(container).append("svg")
+    .attr("width", "100%").attr("height", height)
+    .attr("viewBox", [0, 0, width, height]);
+
+  const zoomLayer = svg.append("g");
+  svg.call(d3.zoom().scaleExtent([0.4, 3]).on("zoom", (event) => {
+    zoomLayer.attr("transform", event.transform);
+  }));
+
+  const link = zoomLayer.append("g").selectAll("line")
+    .data(edgesCopy).enter().append("line")
+    .attr("stroke", "#8b96a8").attr("stroke-width", 1.5);
+
+  const node = zoomLayer.append("g").selectAll("g")
+    .data(nodesCopy).enter().append("g")
+    .style("cursor", "grab")
+    .call(d3.drag()
+      .on("start", (event, d) => { if(!event.active) simulation.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
+      .on("drag", (event, d) => { d.fx = event.x; d.fy = event.y; })
+      .on("end", (event, d) => { if(!event.active) simulation.alphaTarget(0); d.fx = null; d.fy = null; }));
+
+  node.append("circle")
+    .attr("r", d => d.type === "managed" ? 20 : 15)
+    .attr("fill", d => d.type === "managed" ? "#b1560c" : "#ffffff")
+    .attr("stroke", d => d.type === "managed" ? "#1c2b42" : "#8b96a8")
+    .attr("stroke-width", 2);
+
+  node.append("text")
+    .text(d => d.label)
+    .attr("text-anchor", "middle")
+    .attr("dy", d => d.type === "managed" ? 34 : 28)
+    .attr("fill", "#1c2b42")
+    .attr("font-size", "11px")
+    .attr("font-family", "Vazirmatn, sans-serif");
+
+  node.append("title").text(d => `${d.label}${d.ip ? "\n" + d.ip : ""}${d.device_type ? "\n" + d.device_type : ""}`);
+
+  const simulation = d3.forceSimulation(nodesCopy)
+    .force("link", d3.forceLink(edgesCopy).id(d => d.id).distance(120))
+    .force("charge", d3.forceManyBody().strength(-280))
+    .force("center", d3.forceCenter(width / 2, height / 2))
+    .force("collide", d3.forceCollide(40));
+
+  simulation.on("tick", () => {
+    link
+      .attr("x1", d => d.source.x).attr("y1", d => d.source.y)
+      .attr("x2", d => d.target.x).attr("y2", d => d.target.y);
+    node.attr("transform", d => `translate(${d.x},${d.y})`);
+  });
+}
+
+/* ---------- compliance rules ---------- */
+let editingRuleId = null;
+const severityNames = {high: "بحرانی", medium: "متوسط", low: "کم‌اهمیت"};
+const severityColors = {high: "var(--danger)", medium: "var(--warn)", low: "var(--text-faint)"};
+
+async function loadRules(){
+  const res = await fetch(BACKEND + "/api/compliance-rules/", {headers: authHeaders()});
+  if(!res.ok) return;
+  const rules = await res.json();
+  const tbody = document.getElementById("ruleTableBody");
+  if(rules.length === 0){
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--text-faint);padding:30px">هنوز قانونی تعریف نشده</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = rules.map(r => `<tr>
+    <td>${r.title}<div class="mono" style="font-size:11px;color:var(--text-faint);margin-top:3px">${r.pattern}</div></td>
+    <td style="font-size:12.5px">${r.match_type === "must_contain" ? "باید وجود داشته باشد" : "نباید وجود داشته باشد"}</td>
+    <td><span style="color:${severityColors[r.severity]}">${severityNames[r.severity]}</span></td>
+    <td>${r.is_active ? '<span style="color:var(--success)">فعال</span>' : '<span style="color:var(--text-faint)">غیرفعال</span>'}</td>
+    <td style="display:flex;gap:7px">
+      <button class="btn btn-ghost btn-sm" onclick="openEditRule(${r.id})">ویرایش</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteRule(${r.id})">حذف</button>
+    </td>
+  </tr>`).join("");
+  window.__rulesCache = rules;
+}
+
+function openAddRule(){
+  editingRuleId = null;
+  document.getElementById("ruleModalTitle").innerText = "افزودن قانون جدید";
+  document.getElementById("rTitle").value = "";
+  document.getElementById("rPattern").value = "";
+  document.getElementById("rMatchType").value = "must_contain";
+  document.getElementById("rSeverity").value = "medium";
+  document.getElementById("rRecommendation").value = "";
+  document.getElementById("rActive").checked = true;
+  document.getElementById("ruleMsg").innerText = "";
+  openModal("modalRule");
+}
+
+function openEditRule(id){
+  const rule = (window.__rulesCache || []).find(r => r.id === id);
+  if(!rule) return;
+  editingRuleId = id;
+  document.getElementById("ruleModalTitle").innerText = "ویرایش قانون";
+  document.getElementById("rTitle").value = rule.title;
+  document.getElementById("rPattern").value = rule.pattern;
+  document.getElementById("rMatchType").value = rule.match_type;
+  document.getElementById("rSeverity").value = rule.severity;
+  document.getElementById("rRecommendation").value = rule.recommendation || "";
+  document.getElementById("rActive").checked = rule.is_active;
+  document.getElementById("ruleMsg").innerText = "";
+  openModal("modalRule");
+}
+
+async function saveRule(){
+  const msg = document.getElementById("ruleMsg");
+  const title = document.getElementById("rTitle").value.trim();
+  const pattern = document.getElementById("rPattern").value.trim();
+  if(!title || !pattern){
+    msg.className = "msg-box err";
+    msg.innerText = "عنوان و الگو نمی‌توانند خالی باشند";
+    return;
+  }
+  const body = {
+    title, pattern,
+    match_type: document.getElementById("rMatchType").value,
+    severity: document.getElementById("rSeverity").value,
+    recommendation: document.getElementById("rRecommendation").value || null,
+    is_active: document.getElementById("rActive").checked,
+  };
+
+  const url = editingRuleId ? BACKEND + "/api/compliance-rules/" + editingRuleId : BACKEND + "/api/compliance-rules/";
+  const method = editingRuleId ? "PATCH" : "POST";
+  const res = await fetch(url, {method, headers: authHeaders(), body: JSON.stringify(body)});
+  if(res.ok){
+    closeModal("modalRule");
+    loadRules();
+  } else {
+    const err = await res.json();
+    msg.className = "msg-box err";
+    msg.innerText = typeof err.detail === "string" ? err.detail : "خطا در ذخیره قانون";
+  }
+}
+
+async function deleteRule(id){
+  if(!confirm("این قانون از استاندارد حذف می‌شود. مطمئن هستید؟")) return;
+  await fetch(BACKEND + "/api/compliance-rules/" + id, {method:"DELETE", headers: authHeaders()});
+  loadRules();
+}
+
+/* ---------- notification channels ---------- */
+let editingChannelId = null;
+
+function updateChannelFields(){
+  const type = document.getElementById("chType").value;
+  document.getElementById("fieldsBaleTelegram").classList.toggle("hidden", !(type === "bale" || type === "telegram"));
+  document.getElementById("fieldsEmail").classList.toggle("hidden", type !== "email");
+  document.getElementById("fieldsWebhook").classList.toggle("hidden", type !== "webhook");
+}
+
+async function loadChannels(){
+  const res = await fetch(BACKEND + "/api/notifications/", {headers: authHeaders()});
+  if(!res.ok) return;
+  const channels = await res.json();
+  window.__channelsCache = channels;
+  const typeNames = {bale:"بله", telegram:"تلگرام", email:"ایمیل", webhook:"وبهوک"};
+  const notifyNames = {failed:"فقط خطاها", all:"همه رویدادها"};
+  const tbody = document.getElementById("channelTableBody");
+  if(channels.length === 0){
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--text-faint);padding:30px">هنوز کانالی اضافه نشده</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = channels.map(c => `<tr>
+    <td>${c.name}</td>
+    <td><span class="badge" style="background:var(--surface-3);color:var(--text-dim)">${typeNames[c.channel_type] || c.channel_type}</span></td>
+    <td style="font-size:12.5px">${notifyNames[c.notify_on] || c.notify_on}</td>
+    <td>${c.is_active ? '<span style="color:var(--success)">فعال</span>' : '<span style="color:var(--text-faint)">غیرفعال</span>'}</td>
+    <td style="display:flex;gap:7px">
+      <button class="btn btn-ghost btn-sm" onclick="testChannel(${c.id})">تست ارسال</button>
+      <button class="btn btn-ghost btn-sm" onclick="openEditChannel(${c.id})">ویرایش</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteChannel(${c.id})">حذف</button>
+    </td>
+  </tr>`).join("");
+}
+
+function openAddChannel(){
+  editingChannelId = null;
+  document.getElementById("channelModalTitle").innerText = "افزودن کانال جدید";
+  document.getElementById("chName").value = "";
+  document.getElementById("chType").value = "bale";
+  document.getElementById("chBotToken").value = "";
+  document.getElementById("chChatId").value = "";
+  document.getElementById("chSmtpHost").value = "";
+  document.getElementById("chSmtpPort").value = "";
+  document.getElementById("chSmtpUser").value = "";
+  document.getElementById("chSmtpPass").value = "";
+  document.getElementById("chFromEmail").value = "";
+  document.getElementById("chToEmail").value = "";
+  document.getElementById("chWebhookUrl").value = "";
+  document.getElementById("chNotifyOn").value = "failed";
+  document.getElementById("chActive").checked = true;
+  document.getElementById("channelMsg").innerText = "";
+  updateChannelFields();
+  openModal("modalChannel");
+}
+
+function openEditChannel(id){
+  const ch = (window.__channelsCache || []).find(c => c.id === id);
+  if(!ch) return;
+  editingChannelId = id;
+  document.getElementById("channelModalTitle").innerText = "ویرایش کانال";
+  document.getElementById("chName").value = ch.name;
+  document.getElementById("chType").value = ch.channel_type;
+  document.getElementById("chBotToken").value = "";
+  document.getElementById("chChatId").value = "";
+  document.getElementById("chSmtpHost").value = "";
+  document.getElementById("chSmtpPort").value = "";
+  document.getElementById("chSmtpUser").value = "";
+  document.getElementById("chSmtpPass").value = "";
+  document.getElementById("chFromEmail").value = "";
+  document.getElementById("chToEmail").value = "";
+  document.getElementById("chWebhookUrl").value = "";
+  document.getElementById("chNotifyOn").value = ch.notify_on;
+  document.getElementById("chActive").checked = ch.is_active;
+  document.getElementById("channelMsg").innerText = "";
+  updateChannelFields();
+  openModal("modalChannel");
+}
+
+async function saveChannel(){
+  const msg = document.getElementById("channelMsg");
+  const name = document.getElementById("chName").value.trim();
+  if(!name){
+    msg.className = "msg-box err";
+    msg.innerText = "نام کانال نمی‌تواند خالی باشد";
+    return;
+  }
+  const body = {
+    name,
+    channel_type: document.getElementById("chType").value,
+    notify_on: document.getElementById("chNotifyOn").value,
+    is_active: document.getElementById("chActive").checked,
+  };
+  const botToken = document.getElementById("chBotToken").value.trim();
+  const chatId = document.getElementById("chChatId").value.trim();
+  const smtpHost = document.getElementById("chSmtpHost").value.trim();
+  const smtpPort = document.getElementById("chSmtpPort").value.trim();
+  const smtpUser = document.getElementById("chSmtpUser").value.trim();
+  const smtpPass = document.getElementById("chSmtpPass").value;
+  const fromEmail = document.getElementById("chFromEmail").value.trim();
+  const toEmail = document.getElementById("chToEmail").value.trim();
+  const webhookUrl = document.getElementById("chWebhookUrl").value.trim();
+
+  if(botToken) body.bot_token = botToken;
+  if(chatId) body.chat_id = chatId;
+  if(smtpHost) body.smtp_host = smtpHost;
+  if(smtpPort) body.smtp_port = parseInt(smtpPort);
+  if(smtpUser) body.smtp_user = smtpUser;
+  if(smtpPass) body.smtp_password = smtpPass;
+  if(fromEmail) body.from_email = fromEmail;
+  if(toEmail) body.to_email = toEmail;
+  if(webhookUrl) body.webhook_url = webhookUrl;
+
+  const url = editingChannelId ? BACKEND + "/api/notifications/" + editingChannelId : BACKEND + "/api/notifications/";
+  const method = editingChannelId ? "PATCH" : "POST";
+  const res = await fetch(url, {method, headers: authHeaders(), body: JSON.stringify(body)});
+  if(res.ok){
+    closeModal("modalChannel");
+    loadChannels();
+  } else {
+    const err = await res.json();
+    msg.className = "msg-box err";
+    msg.innerText = typeof err.detail === "string" ? err.detail : "خطا در ذخیره کانال";
+  }
+}
+
+async function testChannel(id){
+  const res = await fetch(BACKEND + "/api/notifications/" + id + "/test", {method:"POST", headers: authHeaders()});
+  const data = await res.json();
+  if(res.ok){
+    alert("پیام تستی با موفقیت ارسال شد ✅");
+  } else {
+    alert("خطا در ارسال: " + (data.detail || "نامشخص"));
+  }
+}
+
+async function deleteChannel(id){
+  if(!confirm("این کانال حذف می‌شود. مطمئن هستید؟")) return;
+  await fetch(BACKEND + "/api/notifications/" + id, {method:"DELETE", headers: authHeaders()});
+  loadChannels();
+}
+
+if(token){ enterApp(); }
+</script>
+</body>
+</html>
